@@ -1,0 +1,716 @@
+openapi: 3.0.3
+info:
+  title: TechDebt Control System API
+  version: 1.0.0
+  description: >
+    REST API системи контролю технічного боргу. Контракт між контейнерами
+    Web SPA (Vue 3) → Backend API (FastAPI) та GitHub Webhooks → Backend API.
+    Помилки повертаються у форматі Problem Details (RFC 9457).
+servers:
+  - url: https://tdcs.example.com/api/v1
+security:
+  - cookieAuth: []
+tags:
+  - name: auth
+  - name: repositories
+  - name: analysis
+  - name: quality-gate
+  - name: webhooks
+  - name: admin
+
+paths:
+  /auth/github/login:
+    get:
+      tags: [auth]
+      summary: Перенаправлення на GitHub OAuth2 (Authorization Code Flow)
+      security: []
+      responses:
+        '302':
+          description: Redirect на github.com/login/oauth/authorize зі state-параметром
+  /auth/github/callback:
+    get:
+      tags: [auth]
+      summary: Обробка коду авторизації, встановлення cookie з JWT
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string, maxLength: 64 }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string, minLength: 32, maxLength: 64 }
+      responses:
+        '302':
+          description: Redirect на SPA; встановлено cookie access_token, refresh_token, csrf_token
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+              description: HttpOnly; Secure; SameSite=Strict
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /auth/refresh:
+    post:
+      tags: [auth]
+      summary: Оновлення access-токена за refresh-токеном
+      security: []
+      responses:
+        '204': { description: Нові cookie встановлено }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /auth/logout:
+    post:
+      tags: [auth]
+      summary: Завершення сесії, відкликання refresh-токена
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Cookie видалено }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /users/me:
+    get:
+      tags: [auth]
+      summary: Профіль поточного користувача
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /repositories:
+    get:
+      tags: [repositories]
+      summary: Перелік зареєстрованих репозиторіїв
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RepositoryPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      tags: [repositories]
+      summary: Реєстрація репозиторію та створення webhook (роль MAINTAINER)
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RepositoryCreate' }
+      responses:
+        '201':
+          description: Створено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Repository' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/BadGateway' }
+  /repositories/{repositoryId}:
+    parameters:
+      - $ref: '#/components/parameters/RepositoryId'
+    get:
+      tags: [repositories]
+      summary: Дані репозиторію
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Repository' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [repositories]
+      summary: Деактивація репозиторію (soft delete) та видалення webhook (роль MAINTAINER)
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      responses:
+        '204': { description: Деактивовано }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /repositories/{repositoryId}/analysis-runs:
+    parameters:
+      - $ref: '#/components/parameters/RepositoryId'
+    get:
+      tags: [analysis]
+      summary: Історія запусків аналізу
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/RunStatus' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnalysisRunPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [analysis]
+      summary: Ручний запуск аналізу HEAD-коміту гілки (роль MAINTAINER)
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AnalysisRunCreate' }
+      responses:
+        '202':
+          description: Задачу поставлено в чергу
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnalysisRun' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /analysis-runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [analysis]
+      summary: Стан запуску, агреговані метрики та результат Quality Gate
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnalysisRunDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /analysis-runs/{runId}/files:
+    parameters:
+      - $ref: '#/components/parameters/RunId'
+    get:
+      tags: [analysis]
+      summary: Метрики файлів запуску з сортуванням (hotspot-рейтинг)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [hotspot, tdi, cc_max, churn_90d]
+            default: hotspot
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FileMetricPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /repositories/{repositoryId}/metrics/history:
+    parameters:
+      - $ref: '#/components/parameters/RepositoryId'
+    get:
+      tags: [analysis]
+      summary: Часовий ряд TDI та агрегованих метрик для дашборду
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+        - name: branch
+          in: query
+          schema: { type: string, maxLength: 255 }
+      responses:
+        '200':
+          description: OK (не більше 500 точок; при перевищенні – агрегація по днях)
+          content:
+            application/json:
+              schema:
+                type: array
+                maxItems: 500
+                items: { $ref: '#/components/schemas/MetricsHistoryPoint' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /repositories/{repositoryId}/quality-gate-policy:
+    parameters:
+      - $ref: '#/components/parameters/RepositoryId'
+    get:
+      tags: [quality-gate]
+      summary: Активна політика Quality Gate
+      responses:
+        '200':
+          description: OK
+          headers:
+            ETag:
+              schema: { type: string }
+              description: Версія політики для оптимістичного блокування
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QualityGatePolicy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [quality-gate]
+      summary: Оновлення порогів Quality Gate (роль MAINTAINER)
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: If-Match
+          in: header
+          required: true
+          schema: { type: string }
+          description: Значення ETag (версія політики)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/QualityGatePolicyUpdate' }
+      responses:
+        '200':
+          description: Оновлено
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QualityGatePolicy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+  /webhooks/github:
+    post:
+      tags: [webhooks]
+      summary: Прийом подій GitHub (push, pull_request, ping)
+      security:
+        - githubSignature: []
+      parameters:
+        - name: X-GitHub-Event
+          in: header
+          required: true
+          schema: { type: string, enum: [push, pull_request, ping] }
+        - name: X-GitHub-Delivery
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-Hub-Signature-256
+          in: header
+          required: true
+          schema: { type: string, pattern: '^sha256=[0-9a-f]{64}$' }
+      requestBody:
+        required: true
+        description: Payload GitHub (максимальний розмір тіла – 1 MB)
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '202':
+          description: Подію прийнято (або проігноровано як дублікат)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/WebhookAck' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /audit-logs:
+    get:
+      tags: [admin]
+      summary: Журнал аудиту (роль ADMIN)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: action
+          in: query
+          schema: { $ref: '#/components/schemas/AuditAction' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditLogPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /users/{userId}/role:
+    patch:
+      tags: [admin]
+      summary: Зміна ролі користувача (роль ADMIN)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/CsrfToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              additionalProperties: false
+              properties:
+                role: { $ref: '#/components/schemas/UserRole' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: access_token
+      description: JWT (HS256, TTL 15 хв) у cookie HttpOnly; Secure; SameSite=Strict
+    githubSignature:
+      type: apiKey
+      in: header
+      name: X-Hub-Signature-256
+      description: HMAC SHA-256 тіла запиту з секретом webhook репозиторію
+
+  parameters:
+    RepositoryId:
+      name: repositoryId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RunId:
+      name: runId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      description: Значення cookie csrf_token (double-submit) для мутуючих запитів
+      schema: { type: string, minLength: 32, maxLength: 64 }
+
+  responses:
+    BadRequest:
+      description: Некоректний запит
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Відсутній або недійсний JWT / підпис webhook
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Недостатньо прав (RBAC)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Ресурс не знайдено або недоступний користувачу
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Конфлікт стану (дублікат репозиторію або активного запуску)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PreconditionFailed:
+      description: Версія політики змінилася (If-Match не збігається)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PayloadTooLarge:
+      description: Розмір тіла перевищує 1 MB
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UnprocessableEntity:
+      description: Помилка валідації полів
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Перевищено ліміт запитів
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    BadGateway:
+      description: Помилка відповіді GitHub API після повторних спроб
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+    UserRole:
+      type: string
+      enum: [VIEWER, MAINTAINER, ADMIN]
+    RunStatus:
+      type: string
+      enum: [QUEUED, RUNNING, SUCCEEDED, FAILED, TIMED_OUT]
+    RunTrigger:
+      type: string
+      enum: [PUSH, PULL_REQUEST, MANUAL]
+    GateStatus:
+      type: string
+      enum: [PASSED, FAILED, ERROR]
+    PublishStatus:
+      type: string
+      enum: [PENDING, PUBLISHED, PUBLISH_FAILED]
+    AuditAction:
+      type: string
+      enum: [USER_LOGIN, REPOSITORY_REGISTERED, REPOSITORY_DEACTIVATED, POLICY_UPDATED, ROLE_CHANGED, RUN_TRIGGERED]
+    PageMeta:
+      type: object
+      required: [page, limit, total]
+      properties:
+        page: { type: integer, minimum: 1 }
+        limit: { type: integer, minimum: 1, maximum: 100 }
+        total: { type: integer, minimum: 0 }
+    User:
+      type: object
+      required: [id, github_id, login, role, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        github_id: { type: integer, format: int64 }
+        login: { type: string, maxLength: 39 }
+        email: { type: string, format: email, maxLength: 254, nullable: true }
+        role: { $ref: '#/components/schemas/UserRole' }
+        created_at: { type: string, format: date-time }
+        last_login_at: { type: string, format: date-time, nullable: true }
+    RepositoryCreate:
+      type: object
+      required: [full_name]
+      additionalProperties: false
+      properties:
+        full_name:
+          type: string
+          maxLength: 140
+          pattern: '^[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$'
+          example: octo-org/payments-service
+    Repository:
+      type: object
+      required: [id, full_name, default_branch, is_active, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        github_repo_id: { type: integer, format: int64 }
+        full_name: { type: string, maxLength: 140 }
+        default_branch: { type: string, maxLength: 255 }
+        is_active: { type: boolean }
+        last_run_status:
+          allOf: [{ $ref: '#/components/schemas/RunStatus' }]
+          nullable: true
+        last_tdi: { type: number, format: double, minimum: 0, maximum: 100, nullable: true }
+        created_at: { type: string, format: date-time }
+    RepositoryPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Repository' } }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+    AnalysisRunCreate:
+      type: object
+      additionalProperties: false
+      properties:
+        branch: { type: string, maxLength: 255, description: 'За замовчуванням – default_branch' }
+    AnalysisRun:
+      type: object
+      required: [id, repository_id, commit_sha, trigger, status, attempt, queued_at]
+      properties:
+        id: { type: string, format: uuid }
+        repository_id: { type: string, format: uuid }
+        commit_sha: { type: string, pattern: '^[0-9a-f]{40}$' }
+        base_sha: { type: string, pattern: '^[0-9a-f]{40}$', nullable: true }
+        branch: { type: string, maxLength: 255 }
+        pr_number: { type: integer, minimum: 1, nullable: true }
+        trigger: { $ref: '#/components/schemas/RunTrigger' }
+        status: { $ref: '#/components/schemas/RunStatus' }
+        attempt: { type: integer, minimum: 0, maximum: 3 }
+        tdi: { type: number, format: double, minimum: 0, maximum: 100, nullable: true }
+        error_message: { type: string, maxLength: 1000, nullable: true }
+        queued_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, nullable: true }
+        finished_at: { type: string, format: date-time, nullable: true }
+    AnalysisRunPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AnalysisRun' } }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+    QualityGateResult:
+      type: object
+      required: [status, tdi_head, violations, publish_status, evaluated_at]
+      properties:
+        status: { $ref: '#/components/schemas/GateStatus' }
+        policy_version: { type: integer, minimum: 1 }
+        tdi_base: { type: number, format: double, nullable: true }
+        tdi_head: { type: number, format: double }
+        tdi_delta: { type: number, format: double, nullable: true }
+        violations:
+          type: array
+          items:
+            type: object
+            required: [rule, actual, threshold]
+            properties:
+              rule: { type: string, enum: [MAX_TDI, MAX_TDI_DELTA, MAX_FUNCTION_CC, MAX_CLASS_CBO] }
+              target: { type: string, maxLength: 1024, description: 'Файл або клас' }
+              actual: { type: number, format: double }
+              threshold: { type: number, format: double }
+        publish_status: { $ref: '#/components/schemas/PublishStatus' }
+        evaluated_at: { type: string, format: date-time }
+    AnalysisRunDetail:
+      allOf:
+        - $ref: '#/components/schemas/AnalysisRun'
+        - type: object
+          properties:
+            total_loc: { type: integer, minimum: 0, nullable: true }
+            files_count: { type: integer, minimum: 0 }
+            classes_count: { type: integer, minimum: 0 }
+            quality_gate:
+              allOf: [{ $ref: '#/components/schemas/QualityGateResult' }]
+              nullable: true
+    ClassMetric:
+      type: object
+      required: [class_name, wmc, dit, noc, cbo, lcom]
+      properties:
+        class_name: { type: string, maxLength: 255 }
+        line_start: { type: integer, minimum: 1 }
+        wmc: { type: integer, minimum: 0 }
+        dit: { type: integer, minimum: 0 }
+        noc: { type: integer, minimum: 0 }
+        cbo: { type: integer, minimum: 0 }
+        lcom: { type: integer, minimum: 0 }
+    FileMetric:
+      type: object
+      required: [path, loc, sloc, cc_total, cc_max, churn_90d, tdi, hotspot]
+      properties:
+        path: { type: string, maxLength: 1024 }
+        loc: { type: integer, minimum: 0 }
+        sloc: { type: integer, minimum: 0 }
+        cc_total: { type: integer, minimum: 0 }
+        cc_max: { type: integer, minimum: 0 }
+        halstead_volume: { type: number, format: double, minimum: 0 }
+        halstead_difficulty: { type: number, format: double, minimum: 0 }
+        halstead_effort: { type: number, format: double, minimum: 0 }
+        churn_90d: { type: integer, minimum: 0 }
+        tdi: { type: number, format: double, minimum: 0, maximum: 100 }
+        hotspot: { type: number, format: double, minimum: 0, maximum: 1 }
+        classes: { type: array, items: { $ref: '#/components/schemas/ClassMetric' } }
+    FileMetricPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/FileMetric' } }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+    MetricsHistoryPoint:
+      type: object
+      required: [run_id, commit_sha, finished_at, tdi]
+      properties:
+        run_id: { type: string, format: uuid }
+        commit_sha: { type: string, pattern: '^[0-9a-f]{40}$' }
+        finished_at: { type: string, format: date-time }
+        tdi: { type: number, format: double, minimum: 0, maximum: 100 }
+        total_loc: { type: integer, minimum: 0 }
+        avg_cc: { type: number, format: double, minimum: 0 }
+        max_cbo: { type: integer, minimum: 0 }
+        gate_status:
+          allOf: [{ $ref: '#/components/schemas/GateStatus' }]
+          nullable: true
+    QualityGatePolicyUpdate:
+      type: object
+      required: [max_tdi, max_tdi_delta, max_function_cc, max_class_cbo, is_enabled]
+      additionalProperties: false
+      properties:
+        max_tdi: { type: number, format: double, minimum: 0, maximum: 100, example: 40 }
+        max_tdi_delta: { type: number, format: double, minimum: 0, maximum: 100, example: 2 }
+        max_function_cc: { type: integer, minimum: 1, maximum: 100, example: 15 }
+        max_class_cbo: { type: integer, minimum: 1, maximum: 100, example: 14 }
+        is_enabled: { type: boolean }
+    QualityGatePolicy:
+      allOf:
+        - $ref: '#/components/schemas/QualityGatePolicyUpdate'
+        - type: object
+          required: [id, repository_id, version, updated_at]
+          properties:
+            id: { type: string, format: uuid }
+            repository_id: { type: string, format: uuid }
+            version: { type: integer, minimum: 1 }
+            updated_at: { type: string, format: date-time }
+    WebhookAck:
+      type: object
+      required: [accepted]
+      properties:
+        accepted: { type: boolean }
+        run_id: { type: string, format: uuid, nullable: true }
+        reason: { type: string, enum: [QUEUED, DUPLICATE_DELIVERY, IGNORED_EVENT, PING] }
+    AuditLog:
+      type: object
+      required: [id, action, created_at]
+      properties:
+        id: { type: integer, format: int64 }
+        actor_id: { type: string, format: uuid, nullable: true }
+        action: { $ref: '#/components/schemas/AuditAction' }
+        entity_type: { type: string, maxLength: 64 }
+        entity_id: { type: string, format: uuid, nullable: true }
+        payload: { type: object, additionalProperties: true }
+        ip: { type: string, maxLength: 45 }
+        created_at: { type: string, format: date-time }
+    AuditLogPage:
+      type: object
+      required: [items, meta]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/AuditLog' } }
+        meta: { $ref: '#/components/schemas/PageMeta' }
