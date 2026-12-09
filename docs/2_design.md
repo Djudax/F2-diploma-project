@@ -325,11 +325,13 @@ C4Component
 
 ### 2.6.1. Діаграма прецедентів
 
-Діаграму прецедентів побудовано в StarUML (UML 2.5); файл моделі – `diagrams/use-case.mdj`, експорт – `diagrams/use-case.png`. Специфікація елементів діаграми наведена у [diagrams/use-case-spec.md](diagrams/use-case-spec.md).
+Діаграму прецедентів побудовано в нотації UML 2.5 (рисунок `diagrams/use-case.png`). Специфікація елементів діаграми наведена у [diagrams/use-case-spec.md](diagrams/use-case-spec.md).
 
 ![Діаграма прецедентів TDCS](diagrams/use-case.png)
 
 Межа системи: «TechDebt Control System». Первинні актори (зліва): Developer, Maintainer, Admin (узагальнення: Admin → Maintainer → Developer). Вторинні актори (справа): GitHub, SonarQube.
+
+Рисунок 2.1 – Діаграма прецедентів системи TDCS
 
 ### 2.6.2. UC-01. Запуск аналізу за webhook і публікація Status Check
 
