@@ -54,3 +54,8 @@
 | DevOps | Docker Compose, Nginx, GitHub Actions (pytest, vitest, ESLint, vue-tsc, Trivy, k6, markdownlint) |
 | Observability | Prometheus, Grafana |
 | Безпека | GitHub OAuth2, JWT у httpOnly cookie, RBAC, Rate Limiting, CORS, CSP |
+
+## Обмеження області
+
+- Аналізуються лише Python-репозиторії.
+- Розгортання – один VPS (4 vCPU, 8 GB RAM); числові нефункціональні вимоги задаються як цільові значення для цієї конфігурації.
