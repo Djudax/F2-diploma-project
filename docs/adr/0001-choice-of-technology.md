@@ -1,7 +1,7 @@
 # ADR-001: Вибір черги задач і брокера повідомлень для асинхронного аналізу
 
 | Атрибут | Значення |
-|---|---|
+| --- | --- |
 | Статус | Approved |
 | Дата | 2026-11-20 |
 | Пов'язані вимоги | [SRS-FUN-06](../srs.md#srs-fun-06), [SRS-FUN-08](../srs.md#srs-fun-08), [SRS-NFR-PERF-02](../srs.md#srs-nfr-perf-02), [SRS-NFR-REL-01](../srs.md#srs-nfr-rel-01), [SRS-NFR-REL-02](../srs.md#srs-nfr-rel-02) |
@@ -19,7 +19,7 @@
 ## Alternatives
 
 | Критерій | Celery + Redis | Celery + RabbitMQ | Apache Kafka (+ власний consumer) |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Модель | Черга задач поверх Redis lists | Черга задач поверх AMQP 0-9-1 | Розподілений журнал подій (log) |
 | Retry / backoff / time limit | Вбудовані в Celery (`autoretry_for`, `retry_backoff`, `time_limit`) | Вбудовані в Celery | Реалізуються вручну (retry-топіки, DLQ) |
 | Гарантія доставки | At-least-once з `acks_late`; через visibility timeout | At-least-once, нативні підтвердження AMQP | At-least-once, керування offset вручну |
