@@ -143,3 +143,19 @@ git push origin feature/chapter2-final
 | 3 (1.25 б) | Виконано |
 | 4 (1.25 б) | Виконано |
 | 5 (1.25 б) | Виконано локально; після push перевірити зелений статус Actions |
+
+## Діаграми лабораторної роботи
+
+Джерело діаграм (Mermaid) – [2_design.md](../2_design.md); нижче – рендер у PNG.
+
+### Діаграма прецедентів (Use Case)
+
+![Діаграма прецедентів (Use Case)](../diagrams/use-case.png)
+
+### C4 рівень 3 – компоненти Analysis Worker
+
+![C4 рівень 3 – компоненти Analysis Worker](../diagrams/c4-component-worker.png)
+
+### C4 рівень 3 – компоненти Backend API
+
+![C4 рівень 3 – компоненти Backend API](../diagrams/c4-component-api.png)

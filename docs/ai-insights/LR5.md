@@ -129,3 +129,15 @@ git push origin feature/chapter2-architecture
 | 3 (2 б) | Виконано |
 | 4 (1.5 б) | Виконано |
 | 5 (1 б) | Виконано локально; push, PR |
+
+## Діаграми лабораторної роботи
+
+Джерело діаграм (Mermaid) – [2_design.md](../2_design.md); нижче – рендер у PNG.
+
+### C4 рівень 1 – System Context
+
+![C4 рівень 1 – System Context](../diagrams/c4-context.png)
+
+### C4 рівень 2 – Container
+
+![C4 рівень 2 – Container](../diagrams/c4-container.png)

@@ -127,3 +127,23 @@ git push origin feature/chapter2-architecture
 | 3 (2 б) | Виконано |
 | 4 (1 б) | Виконано |
 | 5 (1 б) | Виконано локально; push, PR |
+
+## Діаграми лабораторної роботи
+
+Джерело діаграм (Mermaid) – [2_design.md](../2_design.md); нижче – рендер у PNG.
+
+### ERD бази даних
+
+![ERD бази даних](../diagrams/erd.png)
+
+### Алгоритм 1 – розрахунок CK-метрик
+
+![Алгоритм 1 – розрахунок CK-метрик](../diagrams/alg-ck-metrics.png)
+
+### Алгоритм 2 – TDI та hotspot
+
+![Алгоритм 2 – TDI та hotspot](../diagrams/alg-tdi-hotspot.png)
+
+### Алгоритм 3 – Quality Gate
+
+![Алгоритм 3 – Quality Gate](../diagrams/alg-quality-gate.png)
