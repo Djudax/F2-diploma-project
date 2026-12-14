@@ -325,7 +325,9 @@ C4Component
 
 ### 2.6.1. Діаграма прецедентів
 
-Діаграму прецедентів побудовано в нотації UML 2.5 (рисунок `diagrams/use-case.png`). Специфікація елементів діаграми наведена у [diagrams/use-case-spec.md](diagrams/use-case-spec.md).
+Діаграму прецедентів побудовано в CASE-інструменті StarUML 7 (UML 2.5); файл моделі – [`diagrams/use-case.mdj`](diagrams/use-case.mdj), експорт – `diagrams/use-case.png`.
+
+![Діаграма прецедентів](diagrams/use-case.png) Специфікація елементів діаграми наведена у [diagrams/use-case-spec.md](diagrams/use-case-spec.md).
 
 ![Діаграма прецедентів TDCS](diagrams/use-case.png)
 
