@@ -20,7 +20,7 @@
 ## Робочі документи
 
 - Монолітний документ Розділів 1–2: [F2_Diploma_Chapters1-2_Chupak.docx](export/F2_Diploma_Chapters1-2_Chupak.docx)
-- Монолітний документ Розділу 1: [F2_Diploma_Chapter1_Chupak.docx](export/F2_Diploma_Chapter1_Chupak.docx) (хмарна копія Google Docs з правом «Can comment»: [посилання](https://docs.google.com/) – вставити після завантаження).
+- Монолітний документ Розділу 1: [F2_Diploma_Chapter1_Chupak.docx](export/F2_Diploma_Chapter1_Chupak.docx) ; Розділи 1–2 з усіма діаграмами: [F2_Diploma_Chapters1-2_Chupak.docx](export/F2_Diploma_Chapters1-2_Chupak.docx).
 
 ## Ключові нефункціональні вимоги (NFRs Matrix)
 
