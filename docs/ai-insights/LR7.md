@@ -28,9 +28,9 @@
 
 ## Завдання 2. Use Case діаграма (StarUML) та специфікації
 
-Діаграма будується в StarUML за [use-case-spec.md](../diagrams/use-case-spec.md): межа системи, 3 первинні актори з узагальненням, 2 вторинні, 17 прецедентів, `«include»`/`«extend»`. Експорт PNG → `docs/diagrams/use-case.png`, файл моделі → `docs/diagrams/use-case.mdj` (додати до коміту).
+Діаграму побудовано в StarUML 7 за [use-case-spec.md](../diagrams/use-case-spec.md): межа системи, 3 первинні актори з узагальненням, 2 вторинні, 17 прецедентів, `«include»`/`«extend»`. Експорт PNG – `docs/diagrams/use-case.png`, файл моделі – `docs/diagrams/use-case.mdj` (обидва в репозиторії).
 
-Порядок дій у StarUML (≈ 15 хв):
+Порядок побудови в StarUML:
 
 1. File → New; Model → Add Diagram → Use Case Diagram.
 2. Палітра: Subject → назва «TechDebt Control System».
@@ -139,7 +139,7 @@ git push origin feature/chapter2-final
 | Завдання | Стан |
 | --- | --- |
 | 1 (1.25 б) | Виконано |
-| 2 (3 б) | Специфікації виконано; діаграму намалювати в StarUML за специфікацією, експортувати PNG |
+| 2 (3 б) | Виконано: діаграма в StarUML (файл .mdj + PNG), специфікації UC-01/UC-02 |
 | 3 (1.25 б) | Виконано |
 | 4 (1.25 б) | Виконано |
 | 5 (1.25 б) | Виконано локально; після push перевірити зелений статус Actions |
